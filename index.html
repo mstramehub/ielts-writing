@@ -694,10 +694,30 @@ function statsHtml(id){
   const st=S.stats[id]||{};
   return `<span><b>${st.students??"–"}</b> học sinh</span><span><b>${st.essays??"–"}</b> bài</span><span><b class="${st.pending?"danger":""}">${st.pending??"–"}</b> chờ chấm</span>`;
 }
+/* Chuyển bài sang mstram.com: mở trang nhận bài, khi trang đó báo sẵn sàng thì trao mã phiên đang đăng nhập (chỉ gửi tới đúng địa chỉ mstram.com, chỉ cửa sổ vừa mở). */
+const NEW_WEB="https://mstram.com";
+let moveWin=null;
+function openMove(){
+  if(!isTeacher()) return;
+  moveWin=window.open(NEW_WEB+"/writing#chuyen","_blank");
+  $("#moveMsg").innerHTML=moveWin?'<div class="small">Đã mở mstram.com ở thẻ mới. Cô giữ nguyên thẻ này cho đến khi chuyển xong.</div>':'<div class="msg err">Trình duyệt chặn thẻ mới. Cô cho phép mở cửa sổ bật lên rồi bấm lại.</div>';
+}
+window.addEventListener("message",async e=>{
+  if(e.origin!==NEW_WEB || !moveWin || e.source!==moveWin || e.data?.t!=="iw-ready" || !isTeacher()) return;
+  const {data}=await sb.auth.getSession();
+  if(data.session) moveWin.postMessage({t:"iw-old",token:data.session.access_token},NEW_WEB);
+});
+
 function renderClasses(force){
   const m=$("#main");
   if(!force && $("#classMgr")){ updateStatsInPlace(); return; }
   m.innerHTML=`<div class="mgr" id="classMgr">
+    <section class="card form" id="moveBox">
+      <h3 style="margin:0;font-size:1rem">Chuyển bài sang mstram.com</h3>
+      <p class="small" style="margin:0">Lớp IELTS Writing nay ở mstram.com/writing. Bấm nút để mở trang đó và đưa bài, điểm, nhận xét, PDF sang. Bài ở đây vẫn giữ nguyên. Cô cần đăng nhập sẵn trang cô ở mstram.com trên trình duyệt này.</p>
+      <div><button class="btn primary" type="button" id="moveBtn">Chuyển bài sang mstram.com</button></div>
+      <div id="moveMsg"></div>
+    </section>
     <form class="card form" id="newClass">
       <h3 style="margin:0;font-size:1rem">Tạo lớp mới</h3>
       <div class="joinrow"><input id="ncName" required maxlength="120" placeholder="VD: IELTS Writing | Lớp 6.5+ tối T3-T5" style="flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 12px"><button class="btn primary" type="submit">Tạo lớp</button></div>
@@ -721,6 +741,7 @@ function renderClasses(force){
       <div data-slot></div>
     </section>`).join("")}
   </div>`;
+  $("#moveBtn").onclick=openMove;
   $("#newClass").onsubmit=async ev=>{
     ev.preventDefault(); const name=$("#ncName").value.trim(); if(!name) return;
     $("#ncMsg").innerHTML='<span class="small">Đang tạo…</span>';
